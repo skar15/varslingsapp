@@ -35,14 +35,15 @@ export default defineConfig({
       url: 'http://localhost:4100/v1/health',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      env: { PORT: '4100', APP_ENV: 'development', DATABASE_URL: dbUrl, LOG_LEVEL: 'warn', NVE_ENABLED: 'false', STRIPE_PRICE_ID_FAMILIE: 'price_e2e_familie' },
+      // Dev mode (development, no Supabase) is forced so the e2e run never talks to real services, whatever the root .env says.
+      env: { PORT: '4100', APP_ENV: 'development', SUPABASE_URL: '', PUSH_PROVIDER: '', CORS_ORIGINS: 'http://localhost:3100', DATABASE_URL: dbUrl, LOG_LEVEL: 'warn', NVE_ENABLED: 'false', STRIPE_PRICE_ID_FAMILIE: 'price_e2e_familie' },
     },
     {
       command: 'pnpm exec next start -p 3100',
       url: 'http://localhost:3100/nb',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      env: { NEXT_PUBLIC_API_URL: 'http://localhost:4100', API_INTERNAL_URL: 'http://localhost:4100' },
+      env: { NEXT_PUBLIC_API_URL: 'http://localhost:4100', API_INTERNAL_URL: 'http://localhost:4100', NEXT_PUBLIC_SUPABASE_URL: '' },
     },
   ],
 });

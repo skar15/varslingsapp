@@ -1,4 +1,14 @@
+import path from 'node:path';
 import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+// One env file for the whole repo: load the repo-root .env so EXPO_PUBLIC_* values can live there.
+// Values that are already set (shell, EAS) win; a missing file is fine.
+try {
+  // Expo evaluates this file with apps/mobile as the working directory.
+  process.loadEnvFile(path.resolve(process.cwd(), '../../.env'));
+} catch {
+  /* no root .env */
+}
 
 /** Environment-specific values are injected at build time (EAS env), never committed. */
 export default ({ config }: ConfigContext): ExpoConfig => ({

@@ -33,6 +33,39 @@ curl -X POST localhost:4000/v1/admin/simulate-alert -H "x-admin-key: $ADMIN_API_
   -d '{"event":"wind","source_level":"orange","geometry":{"type":"Polygon","coordinates":[[[10.6,59.8],[10.9,59.8],[10.9,60],[10.6,60],[10.6,59.8]]]}}'
 ```
 
+## Test locally without accounts (dev mode)
+
+Dev mode lets you try everything except real third-party delivery without Supabase, Stripe, Twilio or Expo credentials: a one-click demo login, an in-memory outbox that shows the push, SMS and email messages that would have been sent, and a Dev page that simulates weather warnings over your objects. It is active only when `APP_ENV=development` and `SUPABASE_URL` is empty, and it cannot be switched on in staging or production (see [decision 014](docs/decisions/014-local-dev-mode.md)).
+
+1. `cp .env.example .env` (if port 5432 is taken, set `DB_PORT=5433` and use 5433 in `DATABASE_URL` and `TEST_DATABASE_URL`). Leave `SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_URL` empty.
+2. `docker compose up -d db`
+3. `pnpm db:migrate && pnpm db:seed`
+4. `pnpm dev` (API and worker on :4000, web on :3000)
+5. Open <http://localhost:3000/nb/login> and choose a demo role under "Utviklingsmodus": owner (Kari Nordmann), delegate (Ola) or member (Nina). The demo account and four demo objects are created on the first login.
+6. Open **Dev** in the top menu to simulate warnings (pick object, event, level, message type; then "Oppdater (Update)" or "Avlys (Cancel)" on the last simulation) and watch the outbox (refreshes every 3 seconds). `/v1/health/ingest` is linked from there. On an object's page there are quick buttons for yellow, orange and red wind warnings.
+
+The same `.env` is read by the API, the web app (`apps/web/next.config.ts`) and the mobile app (`apps/mobile/app.config.ts`). Real values set in your shell win over `.env`. To speed up testing, add `REMINDER_DELAY_MINUTES=1` (default 15) and `STATUS_EXTENSION_GRACE_MINUTES=2` (default 120) to `.env`; the defaults in code follow the specification and are not changed.
+
+Push goes to the outbox in dev mode. To send real push to a phone with a development build, set `PUSH_PROVIDER=expo` (and `EXPO_ACCESS_TOKEN` if you use one). SMS and email go to the outbox unless you configure Twilio or Resend. The Expo app has no demo login: it still needs Supabase credentials to sign in.
+
+Dev routes (`/v1/dev/login`, `/v1/dev/outbox`, `/v1/dev/simulate`) are not registered at all outside dev mode and are hidden from the OpenAPI document.
+
+### Acceptance tests in dev mode
+
+| Test | What to do |
+| --- | --- |
+| A1 | Log in as owner, open "Bjørnvika", click "Simuler gult vindvarsel". The light turns yellow; the outbox shows a push per user with "Tiltak må vurderes" and no SMS. |
+| A2 | Open "Hjemme der vi bor" (status "Utvendig arbeid", wind high). Simulate a yellow wind warning: yellow push. On the Dev page simulate `rain` too: precipitation is monitored because of the status. |
+| A3 | Set the wind sensitivity of an object to low on its page, then simulate yellow (no push) and orange (a red push). |
+| A4 | "Uten plassering" shows "Varsling er ikke mulig" and cannot be simulated (the Dev page says why; the API answers 422). |
+| A5 | On the Dev page: yellow, then "Oppdater (Update)" with level orange, then Update again with orange. Exactly two pushes, yellow then red. |
+| A6 | Simulate red, then "Avlys (Cancel)": one "Varsel avlyst" push. |
+| A7 | Simulate red and leave it unacknowledged; with `REMINDER_DELAY_MINUTES=1` the outbox shows a reminder after a minute. Acknowledge another alert (alert page) and it gets none. |
+| A8 | Set "Utvendig arbeid" for a short time on an object; others get a notice naming you. With `STATUS_EXTENSION_GRACE_MINUTES=2` the status returns to normal two minutes after the end time if nobody extends. |
+| A9 | Log in as member (Nina) in a private window, send an object proposal under "Forslag", then approve it as owner. |
+| A10 | The demo plan is "familie" (5 users). Invite users under "Brukere" until the plus button dims; the API refuses the next one. |
+| A11 | As owner, remove Ola or Nina under "Brukere". The outbox shows the notice; devices are disabled and the session is revoked. |
+
 ## Checks
 
 ```bash

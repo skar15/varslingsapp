@@ -1,6 +1,6 @@
 'use client';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from './env';
+import { DEV_MODE, SUPABASE_ANON_KEY, SUPABASE_URL } from './env';
 
 let client: SupabaseClient | null = null;
 
@@ -12,10 +12,36 @@ export function supabase(): SupabaseClient {
   return client;
 }
 
+const DEV_TOKEN_KEY = 'varsling.dev.token';
+
+/** Dev mode token from /v1/dev/login. localStorage can throw (private windows, blocked storage). */
+export function getDevToken(): string | null {
+  try {
+    return window.localStorage.getItem(DEV_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setDevToken(token: string | null): void {
+  try {
+    if (token) window.localStorage.setItem(DEV_TOKEN_KEY, token);
+    else window.localStorage.removeItem(DEV_TOKEN_KEY);
+  } catch {
+    /* storage unavailable: the token only lives for this page load */
+  }
+}
+
 export async function accessToken(): Promise<string | null> {
-  if (!SUPABASE_URL) return null;
+  if (DEV_MODE) return getDevToken();
   const { data } = await supabase().auth.getSession();
   return data.session?.access_token ?? null;
+}
+
+/** Signs out in both modes. In dev mode this clears the dev token and never touches Supabase. */
+export async function signOut(): Promise<void> {
+  if (DEV_MODE) setDevToken(null);
+  else await supabase().auth.signOut();
 }
 
 /** Norwegian numbers only at launch: "912 34 567" -> "+4791234567". */

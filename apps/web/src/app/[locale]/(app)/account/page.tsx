@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { api, unwrap } from '@/lib/api';
 import { useHref, useLocale, useT } from '@/lib/i18n';
 import { useAccount, useMe } from '@/lib/queries';
-import { supabase } from '@/lib/supabase';
+import { signOut } from '@/lib/supabase';
 
 export default function AccountPage() {
   const t = useT();
@@ -44,7 +44,7 @@ export default function AccountPage() {
           <input value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-label={t('account.delete')} />
           <button className="btn btn-danger" disabled={confirm !== t('account.delete.word')} onClick={async () => {
             await unwrap(api.POST('/v1/account/deletion-request', { body: { confirm: true } }));
-            await supabase().auth.signOut();
+            await signOut();
             window.location.href = href('/');
           }}>{t('account.delete')}</button>
         </div>

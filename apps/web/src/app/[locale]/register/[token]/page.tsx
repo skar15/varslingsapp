@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { PhoneOtp } from '@/components/PhoneOtp';
 import { api, unwrap } from '@/lib/api';
 import { useHref, useLocale, useT } from '@/lib/i18n';
+import { DEV_MODE } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -48,7 +49,7 @@ export default function RegisterPage() {
     setBusy(true);
     setError(null);
     try {
-      if (email && password) await supabase().auth.updateUser({ email, password });
+      if (email && password && !DEV_MODE) await supabase().auth.updateUser({ email, password });
       await unwrap(
         api.POST('/v1/claim/{token}/complete', {
           params: { path: { token } },

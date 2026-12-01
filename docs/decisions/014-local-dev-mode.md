@@ -1,0 +1,38 @@
+# 014 Local development test mode
+
+Date: 2026-12-01 · Status: accepted
+
+## Context
+
+The project owner wants to test the product on a laptop before Supabase, Stripe, Twilio and Expo credentials exist. Without Supabase nobody can sign in, so nothing past the landing page can be tried. The risk of a test mode is that a login bypass reaches a deployed environment.
+
+## Decision
+
+Add a local development test mode with a demo account, a one-click login, an in-memory outbox and a warning simulator.
+
+### Gating
+
+- **One predicate.** `devModeEnabled(env)` in `apps/api/src/env.ts` is true only when `APP_ENV === 'development'` and `SUPABASE_URL` is empty. Everything in the API that belongs to dev mode asks this function.
+- **Not registered, not just guarded.** The routes under `/v1/dev/*` (`apps/api/src/http/routes/dev.ts`) are not registered unless dev mode is active, the same pattern as the admin route. Outside dev mode they return 404, as if they did not exist. Integration tests cover `production`, `staging`, `development` with `SUPABASE_URL` set, and `test`.
+- **Hidden from OpenAPI** (`schema.hide`), so the routes never reach the generated client or the mobile app.
+- **Real auth wins.** Setting `SUPABASE_URL` switches dev mode off. Production also refuses to start without `SUPABASE_URL` (`loadEnv`), so a production process cannot be in dev mode by misconfiguration.
+- **One secret, defined once.** Dev tokens are HS256 tokens signed with `DEV_JWT_SECRET` (`apps/api/src/env.ts`) through the existing `signTestToken` helper, and the API verifies them with the same secret only in dev mode. They carry the fixed demo user ids and give access to the demo account only.
+- **Web.** Web dev mode means `NEXT_PUBLIC_SUPABASE_URL` is empty. The dev token lives in `localStorage`. The dev login and Dev page are shown only then; with Supabase configured the app calls Supabase as before and never touches `/v1/dev`.
+
+### What dev mode provides
+
+- `POST /v1/dev/login` creates an idempotent demo account (fixed UUIDs, plan `familie`, fake Stripe ids), three users (owner, delegate, member) with verified fake `+47` numbers and a fake Expo token each, and four objects created through `createObject`, once.
+- Push, SMS and email use an in-memory outbox (last 200 messages) when no real provider is configured. Push uses the outbox unless `PUSH_PROVIDER=expo`, which forces the real Expo service for tests on a real phone with a development build. Outside dev mode provider selection is unchanged. Phone numbers and email addresses are returned by the dev API only and never logged (rule 11).
+- `POST /v1/dev/simulate` builds a polygon around an object and calls the existing `simulateAlert`, so a simulated warning runs through the same ingest, matching and notification pipeline as a real one.
+- The API and worker share one process and one `createContext` in `pnpm dev`, so the in-memory outbox that the HTTP routes read is the one the worker writes to. Running the API and worker as separate processes would not share it; dev mode is for the single-process `pnpm dev`.
+
+### Exception to working rule 8
+
+The web app calls `/v1/dev/*` through a small typed helper (`apps/web/src/lib/dev.ts`) instead of the generated client, because these routes are hidden from OpenAPI on purpose. It is the only hand-written API call in the web app.
+
+## Consequences
+
+- The spec defaults for the reminder delay and the status grace period are unchanged. For faster manual tests set `REMINDER_DELAY_MINUTES=1` and `STATUS_EXTENSION_GRACE_MINUTES=2` in `.env`.
+- The Playwright e2e servers always run in dev mode, whatever the root `.env` contains.
+- The Expo app has no demo login. It still needs Supabase to sign in.
+- The public dev secret is accepted only in dev mode. Outside dev mode the API needs `SUPABASE_URL` or `SUPABASE_JWT_SECRET` and fails at startup without them (before, any non-test environment without `SUPABASE_URL` silently accepted tokens signed with the public dev secret).

@@ -7,6 +7,8 @@ import { Light } from '@/components/Light';
 import { MapView } from '@/components/MapView';
 import { api, unwrap } from '@/lib/api';
 import { errorKey } from '@/lib/errors';
+import { devApi } from '@/lib/dev';
+import { DEV_MODE } from '@/lib/env';
 import { useHref, useLocale, useT } from '@/lib/i18n';
 import { useObject, useReference } from '@/lib/queries';
 
@@ -67,6 +69,17 @@ export default function ObjectDetail() {
       </div>
       <Light level={o.light} />
       {o.location_kind === 'none' && <p className="banner">{t('object.noLocation')} – {t('object.noLocation.help')}</p>}
+
+      {DEV_MODE && o.location_kind !== 'none' && (
+        <section className="card row" data-testid="dev-simulate">
+          <strong>{t('dev.mode')}</strong>
+          {(['yellow', 'orange', 'red'] as const).map((level) => (
+            <button key={level} className="btn" onClick={() => run(() => devApi.simulate({ object_id: id, event: 'wind', source_level: level }))}>
+              {t(`dev.simulate.wind.${level}`)}
+            </button>
+          ))}
+        </section>
+      )}
 
       <section className="card stack">
         <h2 style={{ margin: 0 }}>{t('object.activeAlerts')}</h2>
