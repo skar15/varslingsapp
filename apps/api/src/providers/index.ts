@@ -1,8 +1,9 @@
 import type { Providers } from '../context';
-import type { Env } from '../env';
+import { devJwtSecret, devModeEnabled, type Env } from '../env';
 import type { Logger } from '../lib/logger';
 import { FakeAuthAdmin, SupabaseAuthAdmin, SupabaseJwtVerifier } from './auth';
 import { FakeEmailProvider, ResendEmailProvider } from './email';
+import { DevOutbox, OutboxEmailProvider, OutboxPushProvider, OutboxSmsProvider } from './outbox';
 import { FakeGeocoder, KartverketGeocoder } from './geocoder';
 import { FakeHeartbeat, HttpHeartbeat } from './heartbeat';
 import { FakePaymentProvider, StripePaymentProvider } from './payment';
@@ -16,13 +17,22 @@ import { FakeSmsProvider, TwilioSmsProvider } from './sms';
 export function createProviders(env: Env, log: Logger): Providers {
   const warnFake = (name: string) => log.warn({ provider: name }, `using fake ${name} provider (not configured)`);
 
-  const push = env.APP_ENV === 'test' ? new FakePushProvider() : new ExpoPushProvider(env.EXPO_ACCESS_TOKEN);
+  // Local dev mode (see devModeEnabled): push, SMS and email that are not configured go to an in-memory outbox.
+  const dev = devModeEnabled(env);
+  const outbox = dev ? new DevOutbox() : undefined;
+
+  const push = outbox && env.PUSH_PROVIDER !== 'expo'
+    ? new OutboxPushProvider(outbox)
+    : env.APP_ENV === 'test' ? new FakePushProvider() : new ExpoPushProvider(env.EXPO_ACCESS_TOKEN);
 
   let sms;
   if (env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN) sms = new TwilioSmsProvider(env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN, env.SMS_SENDER_ID ?? 'Varsling');
   else {
-    warnFake('sms');
-    sms = new FakeSmsProvider();
+    if (outbox) sms = new OutboxSmsProvider(outbox);
+    else {
+      warnFake('sms');
+      sms = new FakeSmsProvider();
+    }
   }
 
   let payment;
@@ -35,8 +45,11 @@ export function createProviders(env: Env, log: Logger): Providers {
   let email;
   if (env.RESEND_API_KEY && env.EMAIL_FROM) email = new ResendEmailProvider(env.RESEND_API_KEY, env.EMAIL_FROM);
   else {
-    warnFake('email');
-    email = new FakeEmailProvider();
+    if (outbox) email = new OutboxEmailProvider(outbox);
+    else {
+      warnFake('email');
+      email = new FakeEmailProvider();
+    }
   }
 
   let authAdmin;
@@ -46,7 +59,8 @@ export function createProviders(env: Env, log: Logger): Providers {
     authAdmin = new FakeAuthAdmin();
   }
 
-  const authVerifier = new SupabaseJwtVerifier({ supabaseUrl: env.SUPABASE_URL, jwtSecret: env.SUPABASE_JWT_SECRET ?? (env.SUPABASE_URL ? undefined : 'dev-only-jwt-secret') });
+  const authVerifier = new SupabaseJwtVerifier({ supabaseUrl: env.SUPABASE_URL, // The public dev secret is accepted only in dev mode; elsewhere a missing SUPABASE_URL/SUPABASE_JWT_SECRET fails at startup.
+    jwtSecret: env.SUPABASE_URL || !dev ? env.SUPABASE_JWT_SECRET : devJwtSecret(env) });
 
   return {
     push,
@@ -56,6 +70,7 @@ export function createProviders(env: Env, log: Logger): Providers {
     authAdmin,
     authVerifier,
     geocoder: env.APP_ENV === 'test' ? new FakeGeocoder() : new KartverketGeocoder(),
+    outbox,
     heartbeat: env.HEARTBEAT_URL ? new HttpHeartbeat(env.HEARTBEAT_URL) : new FakeHeartbeat(),
   };
 }

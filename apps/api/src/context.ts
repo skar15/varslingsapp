@@ -6,6 +6,7 @@ import type { AuthAdmin, AuthVerifier } from './providers/auth';
 import type { EmailProvider } from './providers/email';
 import type { Geocoder } from './providers/geocoder';
 import type { Heartbeat } from './providers/heartbeat';
+import type { DevOutbox } from './providers/outbox';
 import type { PaymentProvider } from './providers/payment';
 import type { PushProvider } from './providers/push';
 import type { SmsProvider } from './providers/sms';
@@ -20,6 +21,8 @@ export interface Providers {
   authVerifier: AuthVerifier;
   authAdmin: AuthAdmin;
   heartbeat: Heartbeat;
+  /** In-memory outbox of what push, SMS and email would have sent. Local dev mode only. */
+  outbox?: DevOutbox;
 }
 
 /** Everything the domain needs. Built once in server.ts / worker.ts and by tests with fakes. */

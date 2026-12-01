@@ -4,7 +4,7 @@ import { inject } from 'vitest';
 import type { Ctx } from '../../src/context';
 import { createPool, one, type Pool } from '../../src/db/client';
 import { clearReferenceCache } from '../../src/domain/reference';
-import { EnvSchema, type Env } from '../../src/env';
+import { devModeEnabled, EnvSchema, type Env } from '../../src/env';
 import { buildApp } from '../../src/http/app';
 import { createHandlers } from '../../src/jobs/handlers';
 import { FakeQueue } from '../../src/jobs/queue';
@@ -14,6 +14,7 @@ import { FakeAuthAdmin, signTestToken, SupabaseJwtVerifier } from '../../src/pro
 import { FakeEmailProvider } from '../../src/providers/email';
 import { FakeGeocoder } from '../../src/providers/geocoder';
 import { FakeHeartbeat } from '../../src/providers/heartbeat';
+import { DevOutbox, OutboxEmailProvider, OutboxPushProvider, OutboxSmsProvider } from '../../src/providers/outbox';
 import { FakePaymentProvider } from '../../src/providers/payment';
 import { FakePushProvider } from '../../src/providers/push';
 import { FakeSmsProvider } from '../../src/providers/sms';
@@ -55,8 +56,11 @@ export function testEnv(overrides: Partial<Record<keyof Env, string>> = {}): Env
 export function makeCtx(opts: { env?: Env; sources?: AlertSource[] } = {}): TestCtx {
   const env = opts.env ?? testEnv();
   const clock = { now: new Date('2026-11-05T08:00:00Z') };
+  // Local dev mode (APP_ENV=development, no SUPABASE_URL) uses the in-memory outbox like createProviders does.
+  const outbox = devModeEnabled(env) ? new DevOutbox() : undefined;
   const fakes = {
-    push: new FakePushProvider(), sms: new FakeSmsProvider(), payment: new FakePaymentProvider(), email: new FakeEmailProvider(),
+    push: outbox ? new OutboxPushProvider(outbox) : new FakePushProvider(), sms: outbox ? new OutboxSmsProvider(outbox) : new FakeSmsProvider(),
+    payment: new FakePaymentProvider(), email: outbox ? new OutboxEmailProvider(outbox) : new FakeEmailProvider(),
     authAdmin: new FakeAuthAdmin(), heartbeat: new FakeHeartbeat(),
   };
   const opsAlerts: string[] = [];
@@ -64,7 +68,7 @@ export function makeCtx(opts: { env?: Env; sources?: AlertSource[] } = {}): Test
   const ctx = {
     env, pool: pool(), jobs, sources: opts.sources ?? [], log: createLogger('silent'), now: () => clock.now,
     opsAlert: (m: string) => opsAlerts.push(m),
-    providers: { ...fakes, geocoder: new FakeGeocoder(), authVerifier: new SupabaseJwtVerifier({ jwtSecret: JWT_SECRET }) },
+    providers: { ...fakes, outbox, geocoder: new FakeGeocoder(), authVerifier: new SupabaseJwtVerifier({ jwtSecret: JWT_SECRET }) },
     fakes, clock, opsAlerts,
   } as unknown as TestCtx;
   ctx.handlers = createHandlers(ctx);

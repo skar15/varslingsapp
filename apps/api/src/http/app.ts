@@ -7,6 +7,7 @@ import { jsonSchemaTransform, serializerCompiler, validatorCompiler } from 'fast
 import type { Ctx } from '../context';
 import { registerErrorHandler } from './errors';
 import { adminRoutes } from './routes/admin';
+import { devRoutes } from './routes/dev';
 import { alertRoutes } from './routes/alerts';
 import { meRoutes } from './routes/me';
 import { objectRoutes } from './routes/objects';
@@ -53,6 +54,7 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean } = {}): Promi
       await alertRoutes(v1, ctx);
       await proposalRoutes(v1, ctx);
       await adminRoutes(v1, ctx);
+      await devRoutes(v1, ctx);
       v1.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
     },
     { prefix: '/v1' },

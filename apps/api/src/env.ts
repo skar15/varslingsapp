@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 const bool = z.preprocess((v) => (typeof v === 'string' ? ['1', 'true', 'yes'].includes(v.toLowerCase()) : v), z.boolean());
 
+/** HS256 secret for tokens in local dev mode. Defined once; never used when SUPABASE_URL is set. */
+export const DEV_JWT_SECRET = 'dev-only-jwt-secret';
+
 export const EnvSchema = z.object({
   APP_ENV: z.enum(['development', 'staging', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().default(4000),
@@ -13,6 +16,8 @@ export const EnvSchema = z.object({
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   EXPO_ACCESS_TOKEN: z.string().optional(),
+  /** `expo` forces the real Expo push service in dev mode (dev builds on a real phone). Dev mode defaults to the outbox. */
+  PUSH_PROVIDER: z.enum(['expo']).optional(),
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
   SMS_SENDER_ID: z.string().optional(),
@@ -46,6 +51,19 @@ export const EnvSchema = z.object({
 });
 
 export type Env = z.infer<typeof EnvSchema>;
+
+/**
+ * Local development test mode: demo login, outbox and simulate routes under /v1/dev.
+ * Active only for APP_ENV=development with no Supabase configured. Every dev feature must check this.
+ */
+export function devModeEnabled(env: Pick<Env, 'APP_ENV' | 'SUPABASE_URL'>): boolean {
+  return env.APP_ENV === 'development' && !env.SUPABASE_URL;
+}
+
+/** The HS256 secret that dev login signs with and that the API verifies with in dev mode (SUPABASE_JWT_SECRET overrides it). */
+export function devJwtSecret(env: Pick<Env, 'SUPABASE_JWT_SECRET'>): string {
+  return env.SUPABASE_JWT_SECRET ?? DEV_JWT_SECRET;
+}
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
   // `.env.example` ships empty placeholders (e.g. `CLAIM_TOKEN_SECRET=`). Treat empty or
