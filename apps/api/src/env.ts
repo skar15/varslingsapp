@@ -68,6 +68,37 @@ export function devJwtSecret(env: Pick<Env, 'SUPABASE_JWT_SECRET'>): string {
   return env.SUPABASE_JWT_SECRET ?? DEV_JWT_SECRET;
 }
 
+/** Port in DATABASE_URL (5432 when absent), or undefined when the URL does not parse. */
+export function databasePort(databaseUrl: string): number | undefined {
+  try {
+    const u = new URL(databaseUrl);
+    return u.port ? Number(u.port) : 5432;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Startup guard: the API port must not be the database port (a PORT=5432 in .env collides with Postgres). Returns the reason, or undefined. */
+export function portConflictError(port: number, databaseUrl: string): string | undefined {
+  return databasePort(databaseUrl) === port ? `PORT (${port}) is the same as the database port in DATABASE_URL` : undefined;
+}
+
+/** Startup warning: NEXT_PUBLIC_API_URL must point at the port the API listens on. Returns the line to print, or undefined. */
+export function apiUrlPortWarning(apiUrl: string | undefined, port: number): string | undefined {
+  const raw = apiUrl?.trim();
+  if (!raw) return undefined;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return undefined;
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return undefined;
+  const urlPort = u.port ? Number(u.port) : u.protocol === 'https:' ? 443 : 80;
+  if (urlPort === port) return undefined;
+  return `⚠ NEXT_PUBLIC_API_URL (${raw}) points to port ${urlPort}, but the API listens on ${port}. The web app will not reach the API. Make them match in .env.`;
+}
+
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
   // `.env.example` ships empty placeholders (e.g. `CLAIM_TOKEN_SECRET=`). Treat empty or
   // whitespace-only values as unset so the schema defaults apply instead of failing validation.

@@ -2,7 +2,7 @@ import { assertDevEnv, createContext, DeferredQueue } from './bootstrap';
 import { describeTarget, explainPostgisMissing, waitForDatabase } from './db/connect-check';
 import { migrate } from './db/migrate';
 import { seed } from './db/seed';
-import { devModeEnabled, loadEnv, type Env } from './env';
+import { apiUrlPortWarning, devModeEnabled, loadEnv, portConflictError, type Env } from './env';
 import { buildApp } from './http/app';
 import { PgBossQueue } from './jobs/queue';
 import { startWorker } from './worker';
@@ -60,6 +60,10 @@ async function main() {
     assertDevEnv(); // before loadEnv, so a missing APP_ENV gives this message and not the production variable list
     const cfg = loadEnv();
     env = cfg;
+    const clash = portConflictError(cfg.PORT, cfg.DATABASE_URL); // before any database connection
+    if (clash) {
+      failStartup(clash, `PORT is the API's port (normally 4000). The database port goes in DB_PORT and DATABASE_URL. Set PORT=4000 in .env.`);
+    }
     const ctx = createContext(queue, cfg);
 
     phase = 'database';
@@ -79,6 +83,8 @@ async function main() {
     await app.listen({ port: cfg.PORT, host: cfg.HOST });
     const mode = devModeEnabled(cfg) ? 'dev mode: demo login enabled' : 'dev mode: Supabase auth';
     process.stdout.write(`✔ API ready on http://localhost:${cfg.PORT} (${mode})\n`);
+    const apiUrlWarning = apiUrlPortWarning(process.env.NEXT_PUBLIC_API_URL, cfg.PORT);
+    if (apiUrlWarning) process.stderr.write(`${apiUrlWarning}\n`); // warning only: the API keeps running
   } catch (err) {
     reportFailure(err, phase, env);
   }
