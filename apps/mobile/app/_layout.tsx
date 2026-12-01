@@ -6,13 +6,18 @@ import { useEffect, useState } from 'react';
 import { deviceLocale, LocaleProvider, useT } from '@/i18n';
 import { acknowledgeFromNotification, registerPushToken, routeFromData, setupNotificationChannels } from '@/notifications';
 import { useMe } from '@/queries';
-import { supabase } from '@/supabase';
+import { accessToken, devMode, onDevSessionChange, supabase } from '@/supabase';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 20_000, retry: 1 } } });
 
 function useSession() {
   const [state, setState] = useState<'loading' | 'in' | 'out'>('loading');
   useEffect(() => {
+    if (devMode) {
+      const read = () => void accessToken().then((token) => setState(token ? 'in' : 'out'));
+      read();
+      return onDevSessionChange(read);
+    }
     void supabase.auth.getSession().then(({ data }) => setState(data.session ? 'in' : 'out'));
     const { data } = supabase.auth.onAuthStateChange((_e, session) => setState(session ? 'in' : 'out'));
     return () => data.subscription.unsubscribe();

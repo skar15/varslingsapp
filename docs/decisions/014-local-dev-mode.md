@@ -30,9 +30,12 @@ Add a local development test mode with a demo account, a one-click login, an in-
 
 The web app calls `/v1/dev/*` through a small typed helper (`apps/web/src/lib/dev.ts`) instead of the generated client, because these routes are hidden from OpenAPI on purpose. It is the only hand-written API call in the web app.
 
+### Mobile
+
+Mobile dev mode means `EXPO_PUBLIC_SUPABASE_URL` is empty (`devMode` in `apps/mobile/src/supabase.ts`). The sign-in screen then shows the three demo roles instead of the Supabase forms, the dev token is kept in `expo-secure-store`, and `accessToken()` returns it; Supabase auth methods are never called. Object pages get the same yellow, orange and red wind quick actions as on the web. `apps/mobile/src/dev.ts` is the only hand-written API call in the app, for the same reason as on the web (hidden routes). The app needs a development build and an `EXPO_PUBLIC_API_URL` that the device can reach; real push on a device needs `PUSH_PROVIDER=expo`.
+
 ## Consequences
 
 - The spec defaults for the reminder delay and the status grace period are unchanged. For faster manual tests set `REMINDER_DELAY_MINUTES=1` and `STATUS_EXTENSION_GRACE_MINUTES=2` in `.env`.
 - The Playwright e2e servers always run in dev mode, whatever the root `.env` contains.
-- The Expo app has no demo login. It still needs Supabase to sign in.
 - The public dev secret is accepted only in dev mode. Outside dev mode the API needs `SUPABASE_URL` or `SUPABASE_JWT_SECRET` and fails at startup without them (before, any non-test environment without `SUPABASE_URL` silently accepted tokens signed with the public dev secret).

@@ -46,7 +46,18 @@ Dev mode lets you try everything except real third-party delivery without Supaba
 
 The same `.env` is read by the API, the web app (`apps/web/next.config.ts`) and the mobile app (`apps/mobile/app.config.ts`). Real values set in your shell win over `.env`. To speed up testing, add `REMINDER_DELAY_MINUTES=1` (default 15) and `STATUS_EXTENSION_GRACE_MINUTES=2` (default 120) to `.env`; the defaults in code follow the specification and are not changed.
 
-Push goes to the outbox in dev mode. To send real push to a phone with a development build, set `PUSH_PROVIDER=expo` (and `EXPO_ACCESS_TOKEN` if you use one). SMS and email go to the outbox unless you configure Twilio or Resend. The Expo app has no demo login: it still needs Supabase credentials to sign in.
+Push goes to the outbox in dev mode. To send real push to a phone with a development build, set `PUSH_PROVIDER=expo` (and `EXPO_ACCESS_TOKEN` if you use one). SMS and email go to the outbox unless you configure Twilio or Resend.
+
+### Mobile app in dev mode
+
+The Expo app runs in dev mode when `EXPO_PUBLIC_SUPABASE_URL` is empty. Sign-in then shows "Utviklingsmodus" with the three demo roles, and object pages get buttons for yellow, orange and red wind warnings.
+
+1. A development build is required. MapLibre and notifications are native modules, so Expo Go does not work. Build with `pnpm --filter @varsling/mobile ios` or `pnpm --filter @varsling/mobile android` (needs Xcode or Android Studio), or with `eas build --profile development`.
+2. In the root `.env`, set `EXPO_PUBLIC_API_URL` to the Mac's LAN IP, for example `EXPO_PUBLIC_API_URL=http://192.168.1.20:4000`. A phone cannot reach `localhost`; in the iOS simulator `http://localhost:4000` works. Phone and Mac must be on the same network.
+3. `pnpm --filter @varsling/mobile start`, then open the development build and choose a demo role.
+4. Push goes to the outbox by default. To receive real pushes on a device, set `PUSH_PROVIDER=expo` in `.env` and restart `pnpm dev`, then allow notifications in the app so the device token is registered.
+
+Native apps are not subject to CORS, so `CORS_ORIGINS` needs no change for the mobile app.
 
 Dev routes (`/v1/dev/login`, `/v1/dev/outbox`, `/v1/dev/simulate`) are not registered at all outside dev mode and are hidden from the OpenAPI document.
 

@@ -3,7 +3,8 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ApiError, api, unwrap } from '@/api';
 import { useT } from '@/i18n';
-import { supabase, toE164 } from '@/supabase';
+import { type DevRole } from '@/dev';
+import { devMode, devSignIn, signOut, supabase, toE164 } from '@/supabase';
 import { Banner, Button, Card, Chip, Field, Screen, styles, T } from '@/ui';
 import { View } from 'react-native';
 
@@ -27,8 +28,31 @@ export default function SignIn() {
       router.replace('/permission');
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'not_a_member' ? t('auth.notMember') : t('auth.error'));
-      await supabase.auth.signOut();
+      await signOut();
     }
+  }
+
+  if (devMode) {
+    return (
+      <Screen>
+        <Card>
+          <T bold>{t('dev.mode')}</T>
+          <T muted>{t('dev.login.help')}</T>
+          {(['owner', 'delegate', 'member'] as DevRole[]).map((role) => (
+            <Button key={role} kind={role === 'owner' ? 'primary' : 'default'} title={t(`dev.login.${role}`)} testID={`dev-login-${role}`} onPress={async () => {
+              setError(null);
+              try {
+                await devSignIn(role);
+                await done();
+              } catch {
+                setError(t('auth.error'));
+              }
+            }} />
+          ))}
+          {error && <T color="#b42318">{error}</T>}
+        </Card>
+      </Screen>
+    );
   }
 
   return (

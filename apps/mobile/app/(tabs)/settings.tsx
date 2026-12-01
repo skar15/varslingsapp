@@ -7,7 +7,7 @@ import { clearCache } from '@/cache';
 import { useT } from '@/i18n';
 import { permissionStatus, requestAndRegister, unregisterPushToken } from '@/notifications';
 import { useMe } from '@/queries';
-import { supabase } from '@/supabase';
+import { signOut } from '@/supabase';
 import { Button, Card, Chip, Loading, Screen, styles, T } from '@/ui';
 
 /** Notification settings: push permission state, "SMS for every alert", test notification. */
@@ -53,7 +53,7 @@ export default function Settings() {
       <Button title={t('common.signOut')} onPress={async () => {
         await unregisterPushToken();
         await clearCache();
-        await supabase.auth.signOut();
+        await signOut();
         qc.clear();
       }} />
     </Screen>

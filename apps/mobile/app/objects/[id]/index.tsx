@@ -4,8 +4,10 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { api, unwrap } from '@/api';
+import { devApi, type DevLevel } from '@/dev';
 import { useLocale, useT } from '@/i18n';
 import { MapPreview } from '@/MapPreview';
+import { accessToken, devMode } from '@/supabase';
 import { useObject, useReference } from '@/queries';
 import { Banner, Button, Card, Chip, Light, Loading, Screen, styles, T } from '@/ui';
 
@@ -38,6 +40,15 @@ export default function ObjectDetail() {
     <Screen>
       <Stack.Screen options={{ title: o.display_name }} />
       <Light level={o.light} />
+      {devMode && o.location_kind !== 'none' && (
+        <Card>
+          <T bold>{t('dev.mode')}</T>
+          {(['yellow', 'orange', 'red'] as DevLevel[]).map((level) => (
+            <Button key={level} title={t(`dev.simulate.wind.${level}`)} testID={`dev-simulate-${level}`}
+              onPress={() => run(async () => devApi.simulate({ object_id: id, event: 'wind', source_level: level }, await accessToken()))} />
+          ))}
+        </Card>
+      )}
       {o.location_kind === 'none' && <Banner>{t('object.noLocation')}</Banner>}
       <Card>
         <T bold>{t('object.activeAlerts')}</T>
