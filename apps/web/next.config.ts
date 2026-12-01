@@ -15,6 +15,7 @@ const config: NextConfig = {
   transpilePackages: ['@varsling/shared', '@varsling/api-client'],
   reactStrictMode: true,
   poweredByHeader: false,
+  agentRules: false, // stops `next dev` from writing AGENTS.md into the repo
   async headers() {
     return [{ source: '/:path*', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }] }];
   },
