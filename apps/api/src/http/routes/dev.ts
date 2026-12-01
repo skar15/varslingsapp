@@ -23,25 +23,32 @@ export async function devRoutes(app: FastifyInstance, ctx: Ctx) {
   r.post('/dev/login', { schema: { ...hidden, body: z.object({ role: z.enum(['owner', 'delegate', 'member']) }) } },
     async (req) => devLogin(ctx, req.body.role));
 
-  r.get('/dev/outbox', { schema: hidden, preHandler: auth }, async () => {
+  /**
+   * Outbox messages visible to the caller's account: recipient (push token, phone or email) belongs to
+   * a user of that account. Everything else is hidden, so one dev token cannot read other accounts' messages.
+   */
+  const visibleItems = async (accountId: string) => {
     const items = outbox.list();
-    // Resolve the recipient user id from token, phone or email at read time (nothing is logged).
     const to = [...new Set(items.map((m) => m.to))];
     const rows = to.length
-      ? await many<{ k: string; id: string }>(
+      ? await many<{ k: string; id: string; account_id: string }>(
           ctx.pool,
-          `select d.push_token as k, d.user_id as id from devices d where d.push_token = any($1)
-           union all select u.phone_e164, u.id from users u where u.phone_e164 = any($1)
-           union all select u.email, u.id from users u where u.email = any($1)`,
+          `select d.push_token as k, d.user_id as id, u.account_id from devices d join users u on u.id = d.user_id where d.push_token = any($1)
+           union all select u.phone_e164, u.id, u.account_id from users u where u.phone_e164 = any($1)
+           union all select u.email, u.id, u.account_id from users u where u.email = any($1)`,
           [to],
         )
       : [];
-    const byTo = new Map(rows.map((x) => [x.k, x.id]));
-    return { items: items.map((m) => ({ ...m, recipient_user_id: byTo.get(m.to) ?? null })) };
-  });
+    const mine = new Map<string, string>();
+    for (const x of rows) if (x.account_id === accountId) mine.set(x.k, x.id);
+    return items.filter((m) => mine.has(m.to)).map((m) => ({ ...m, recipient_user_id: mine.get(m.to) ?? null }));
+  };
 
-  r.delete('/dev/outbox', { schema: hidden, preHandler: auth }, async (_req, reply) => {
-    outbox.clear();
+  r.get('/dev/outbox', { schema: hidden, preHandler: auth }, async (req) => ({ items: await visibleItems(req.actor!.accountId) }));
+
+  r.delete('/dev/outbox', { schema: hidden, preHandler: auth }, async (req, reply) => {
+    const ids = new Set((await visibleItems(req.actor!.accountId)).map((m) => m.id));
+    outbox.removeWhere((m) => ids.has(m.id));
     return reply.code(204).send();
   });
 

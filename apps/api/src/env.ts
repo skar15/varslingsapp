@@ -6,8 +6,11 @@ const bool = z.preprocess((v) => (typeof v === 'string' ? ['1', 'true', 'yes'].i
 export const DEV_JWT_SECRET = 'dev-only-jwt-secret';
 
 export const EnvSchema = z.object({
-  APP_ENV: z.enum(['development', 'staging', 'production', 'test']).default('development'),
+  /** Defaults to production so a deploy that forgets APP_ENV fails closed (never dev mode). */
+  APP_ENV: z.enum(['development', 'staging', 'production', 'test']).default('production'),
   PORT: z.coerce.number().int().default(4000),
+  /** Listen address. Defaults to 127.0.0.1 in development and 0.0.0.0 elsewhere (containers need it). */
+  HOST: z.string().optional(),
   DATABASE_URL: z.string().default('postgres://postgres:postgres@localhost:5432/varsling'),
   SUPABASE_URL: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
@@ -48,7 +51,7 @@ export const EnvSchema = z.object({
   API_PUBLIC_URL: z.string().default('http://localhost:4000'),
   CORS_ORIGINS: z.string().default('http://localhost:3000,http://localhost:8081'),
   LOG_LEVEL: z.string().default('info'),
-});
+}).transform((e) => ({ ...e, HOST: e.HOST ?? (e.APP_ENV === 'development' ? '127.0.0.1' : '0.0.0.0') }));
 
 export type Env = z.infer<typeof EnvSchema>;
 
@@ -79,4 +82,15 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     if (env.CLAIM_TOKEN_SECRET.startsWith('dev-only')) throw new Error('CLAIM_TOKEN_SECRET must be set in production');
   }
   return env;
+}
+
+/** Only what the migrate and seed CLIs need, so they run without the full production configuration. */
+export const DbCliEnvSchema = z.object({
+  DATABASE_URL: z.string().default('postgres://postgres:postgres@localhost:5432/varsling'),
+  LOG_LEVEL: z.string().default('info'),
+});
+
+export function loadDbCliEnv(source: Record<string, string | undefined> = process.env): z.infer<typeof DbCliEnvSchema> {
+  const withoutBlanks = Object.fromEntries(Object.entries(source).filter(([, v]) => typeof v !== 'string' || v.trim() !== ''));
+  return DbCliEnvSchema.parse(withoutBlanks);
 }

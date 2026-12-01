@@ -1,3 +1,4 @@
+// NOTE: devSimulate creates a global alert polygon, so it can notify other accounts' objects in the same area. Acceptable for local dev only.
 import type { LocationInput, schemas } from '@varsling/shared';
 import type { z } from 'zod';
 import type { Ctx } from '../context';

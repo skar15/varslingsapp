@@ -1,11 +1,12 @@
 import type { FastifyError, FastifyInstance } from 'fastify';
 import { hasZodFastifySchemaValidationErrors, isResponseSerializationError } from 'fastify-type-provider-zod';
+import type { Env } from '../env';
 import { AppError } from '../lib/errors';
 
 const PROBLEM = 'application/problem+json';
 
 /** Errors use problem+json (RFC 9457). */
-export function registerErrorHandler(app: FastifyInstance) {
+export function registerErrorHandler(app: FastifyInstance, appEnv: Env['APP_ENV']) {
   app.setErrorHandler((err: FastifyError, req, reply) => {
     if (hasZodFastifySchemaValidationErrors(err)) {
       return reply.code(400).type(PROBLEM).send({
@@ -24,7 +25,7 @@ export function registerErrorHandler(app: FastifyInstance) {
       return reply.code(err.statusCode).type(PROBLEM).send({ type: 'about:blank', title: err.message, status: err.statusCode, code: err.code ?? 'error' });
     }
     req.log.error({ err }, 'unhandled error');
-    const debug = ['development', 'test'].includes(process.env.APP_ENV ?? '') ? { detail: err.message } : {};
+    const debug = ['development', 'test'].includes(appEnv) ? { detail: err.message } : {};
     return reply.code(500).type(PROBLEM).send({ type: 'about:blank', title: 'Internal Server Error', status: 500, code: 'internal', ...debug });
   });
   app.setNotFoundHandler((_req, reply) => reply.code(404).type(PROBLEM).send({ type: 'about:blank', title: 'Not Found', status: 404, code: 'not_found' }));

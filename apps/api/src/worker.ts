@@ -1,4 +1,5 @@
-import { createContext, DeferredQueue } from './bootstrap';
+import { assertNotDevMode, createContext, DeferredQueue } from './bootstrap';
+import { loadEnv } from './env';
 import type { Ctx } from './context';
 import { createHandlers } from './jobs/handlers';
 import { PgBossQueue } from './jobs/queue';
@@ -18,7 +19,9 @@ export async function startWorker(ctx: Ctx, boss: PgBossQueue) {
 /** pg-boss worker entrypoint: pollers, pipeline, dispatch, reminders, status expiry, maintenance. */
 async function main() {
   const queue = new DeferredQueue();
-  const ctx = createContext(queue);
+  const env = loadEnv();
+  assertNotDevMode(env);
+  const ctx = createContext(queue, env);
   const boss = await PgBossQueue.start(ctx.env.DATABASE_URL, ctx.log);
   queue.target = boss;
   await startWorker(ctx, boss);

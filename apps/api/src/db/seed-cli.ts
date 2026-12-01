@@ -1,9 +1,9 @@
-import { loadEnv } from '../env';
+import { loadDbCliEnv } from '../env';
 import { createPool } from './client';
 import { waitForDatabase } from './connect-check';
 import { seed } from './seed';
 
-const env = loadEnv();
+const env = loadDbCliEnv();
 const pool = createPool(env.DATABASE_URL, 1);
 waitForDatabase(pool, env.DATABASE_URL)
   .then(() => seed(pool))

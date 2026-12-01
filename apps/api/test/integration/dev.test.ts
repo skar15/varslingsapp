@@ -4,7 +4,8 @@ import { createLogger } from '../../src/lib/logger';
 import { createProviders } from '../../src/providers';
 import { ExpoPushProvider } from '../../src/providers/push';
 import { OutboxPushProvider } from '../../src/providers/outbox';
-import { app, call, makeCtx, resetDb, testEnv, type TestCtx } from '../helpers/ctx';
+import { DEMO_USERS } from '../../src/domain/dev';
+import { app, call, createAccount, makeCtx, resetDb, testEnv, type TestCtx } from '../helpers/ctx';
 
 const ROUTES: [string, string, object?][] = [
   ['POST', '/v1/dev/login', { role: 'owner' }],
@@ -139,6 +140,28 @@ describe('dev mode (APP_ENV=development, no SUPABASE_URL)', () => {
     expect(res.statusCode).toBe(422);
     const other = await call(a, owner.token).post('/v1/dev/simulate', { object_id: '11111111-1111-4111-8111-111111111111', event: 'wind', source_level: 'yellow' });
     expect(other.statusCode).toBe(404);
+  });
+
+  it('hides and keeps other accounts\' outbox messages', async () => {
+    const owner = await login('owner');
+    const other = await createAccount(ctx);
+    // The test helper's phone sequence can collide with the demo phones, so give B a distinct number.
+    await ctx.pool.query(`update users set phone_e164 = '+4799999999' where id = $1`, [other.owner.id]);
+    const otherUser = (await ctx.pool.query('select phone_e164, email from users where id = $1', [other.owner.id])).rows[0] as { phone_e164: string; email: string };
+    const outbox = ctx.providers.outbox!;
+    outbox.add({ channel: 'sms', to: otherUser.phone_e164, title: null, body: 'for B (phone)' });
+    outbox.add({ channel: 'email', to: otherUser.email, title: 's', body: 'for B (email)' });
+    outbox.add({ channel: 'push', to: `ExponentPushToken[${other.owner.id}]`, title: 't', body: 'for B (push)' });
+    outbox.add({ channel: 'email', to: 'nobody@example.invalid', title: 's', body: 'unresolvable' });
+    outbox.add({ channel: 'sms', to: DEMO_USERS.owner.phone, title: null, body: 'for A' });
+
+    const seenA = (await call(a, owner.token).get('/v1/dev/outbox')).json().items as { body: string }[];
+    expect(seenA.map((m) => m.body)).toEqual(['for A']);
+    expect((await call(a, owner.token).delete('/v1/dev/outbox')).statusCode).toBe(204);
+    expect(outbox.list().map((m) => m.body).sort()).toEqual(['for B (email)', 'for B (phone)', 'for B (push)', 'unresolvable']);
+
+    const seenB = (await call(a, other.owner).get('/v1/dev/outbox')).json().items as { body: string }[];
+    expect(seenB.map((m) => m.body).sort()).toEqual(['for B (email)', 'for B (phone)', 'for B (push)']);
   });
 
   it('keeps only the last 200 outbox messages, newest first', async () => {

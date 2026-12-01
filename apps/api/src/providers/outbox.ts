@@ -33,6 +33,10 @@ export class DevOutbox {
     return [...this.messages].reverse();
   }
 
+  removeWhere(pred: (m: OutboxMessage) => boolean): void {
+    this.messages = this.messages.filter((m) => !pred(m));
+  }
+
   clear(): void {
     this.messages = [];
   }

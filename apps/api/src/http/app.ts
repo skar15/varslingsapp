@@ -23,7 +23,7 @@ export async function buildApp(ctx: Ctx, opts: { logger?: boolean } = {}): Promi
   });
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
-  registerErrorHandler(app);
+  registerErrorHandler(app, ctx.env.APP_ENV);
 
   await app.register(cors, { origin: ctx.env.CORS_ORIGINS.split(',').map((s) => s.trim()), credentials: false });
   // Per user (bearer token) and per IP.
