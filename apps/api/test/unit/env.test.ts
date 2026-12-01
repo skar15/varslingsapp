@@ -27,8 +27,8 @@ describe('loadEnv', () => {
     expect(devModeEnabled(loadEnv({ APP_ENV: 'development', SUPABASE_URL: 'https://x.supabase.co' }))).toBe(false);
   });
 
-  it('defaults HOST to loopback in development and 0.0.0.0 elsewhere', () => {
-    expect(loadEnv({ APP_ENV: 'development' }).HOST).toBe('127.0.0.1');
+  it('defaults HOST to localhost in development and 0.0.0.0 elsewhere', () => {
+    expect(loadEnv({ APP_ENV: 'development' }).HOST).toBe('localhost');
     expect(loadEnv({ APP_ENV: 'development', HOST: '0.0.0.0' }).HOST).toBe('0.0.0.0');
     expect(EnvSchema.parse({ APP_ENV: 'test' }).HOST).toBe('0.0.0.0');
   });

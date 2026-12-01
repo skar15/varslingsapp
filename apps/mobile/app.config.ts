@@ -4,8 +4,12 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 // One env file for the whole repo: load the repo-root .env so EXPO_PUBLIC_* values can live there.
 // Values that are already set (shell, EAS) win; a missing file is fine.
 try {
-  // Expo evaluates this file with apps/mobile as the working directory.
-  process.loadEnvFile(path.resolve(process.cwd(), '../../.env'));
+  // Resolve from this file, not the working directory, so Expo started elsewhere (and EAS) still finds it.
+  // Falls back to the cwd-based path when __dirname is not available.
+  const rootEnv = typeof __dirname !== 'undefined'
+    ? path.resolve(__dirname, '../../.env')
+    : path.resolve(process.cwd(), '../../.env');
+  process.loadEnvFile(rootEnv);
 } catch {
   /* no root .env */
 }

@@ -9,7 +9,7 @@ export const EnvSchema = z.object({
   /** Defaults to production so a deploy that forgets APP_ENV fails closed (never dev mode). */
   APP_ENV: z.enum(['development', 'staging', 'production', 'test']).default('production'),
   PORT: z.coerce.number().int().default(4000),
-  /** Listen address. Defaults to 127.0.0.1 in development and 0.0.0.0 elsewhere (containers need it). */
+  /** Listen address. Defaults to localhost in development (Fastify binds 127.0.0.1 and ::1) and 0.0.0.0 elsewhere (containers need it). */
   HOST: z.string().optional(),
   DATABASE_URL: z.string().default('postgres://postgres:postgres@localhost:5432/varsling'),
   SUPABASE_URL: z.string().optional(),
@@ -51,7 +51,7 @@ export const EnvSchema = z.object({
   API_PUBLIC_URL: z.string().default('http://localhost:4000'),
   CORS_ORIGINS: z.string().default('http://localhost:3000,http://localhost:8081'),
   LOG_LEVEL: z.string().default('info'),
-}).transform((e) => ({ ...e, HOST: e.HOST ?? (e.APP_ENV === 'development' ? '127.0.0.1' : '0.0.0.0') }));
+}).transform((e) => ({ ...e, HOST: e.HOST ?? (e.APP_ENV === 'development' ? 'localhost' : '0.0.0.0') }));
 
 export type Env = z.infer<typeof EnvSchema>;
 

@@ -37,6 +37,8 @@ curl -X POST localhost:4000/v1/admin/simulate-alert -H "x-admin-key: $ADMIN_API_
 
 Dev mode lets you try everything except real third-party delivery without Supabase, Stripe, Twilio or Expo credentials: a one-click demo login, an in-memory outbox that shows the push, SMS and email messages that would have been sent, and a Dev page that simulates weather warnings over your objects. It is active only when `APP_ENV=development` and `SUPABASE_URL` is empty, and it cannot be switched on in staging or production (see [decision 014](docs/decisions/014-local-dev-mode.md)).
 
+The `.env` must contain `APP_ENV=development`. An unset `APP_ENV` means production, and `pnpm dev` refuses to start and says so. If your `.env` was copied before this check was added, look for that line and add it.
+
 1. `cp .env.example .env` (if port 5432 is taken, set `DB_PORT=5433` and use 5433 in `DATABASE_URL` and `TEST_DATABASE_URL`). Leave `SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_URL` empty.
 2. `docker compose up -d db`
 3. `pnpm db:migrate && pnpm db:seed`
@@ -53,7 +55,7 @@ Push goes to the outbox in dev mode. To send real push to a phone with a develop
 The Expo app runs in dev mode when `EXPO_PUBLIC_SUPABASE_URL` is empty. Sign-in then shows "Utviklingsmodus" with the three demo roles, and object pages get buttons for yellow, orange and red wind warnings.
 
 1. A development build is required. MapLibre and notifications are native modules, so Expo Go does not work. Build with `pnpm --filter @varsling/mobile ios` or `pnpm --filter @varsling/mobile android` (needs Xcode or Android Studio), or with `eas build --profile development`.
-2. In the root `.env`, set `EXPO_PUBLIC_API_URL` to the Mac's LAN IP, for example `EXPO_PUBLIC_API_URL=http://192.168.1.20:4000`. A phone cannot reach `localhost`; in the iOS simulator `http://localhost:4000` works. Phone and Mac must be on the same network.
+2. In the root `.env`, set `EXPO_PUBLIC_API_URL` to the Mac's LAN IP, for example `EXPO_PUBLIC_API_URL=http://192.168.1.20:4000`. A phone cannot reach `localhost`; in the iOS simulator `http://localhost:4000` works. Phone and Mac must be on the same network. The dev API listens on `localhost` only, so for a physical phone also set `HOST=0.0.0.0` in `.env` and restart `pnpm dev`.
 3. `pnpm --filter @varsling/mobile start`, then open the development build and choose a demo role.
 4. Push goes to the outbox by default. To receive real pushes on a device, set `PUSH_PROVIDER=expo` in `.env` and restart `pnpm dev`, then allow notifications in the app so the device token is registered.
 

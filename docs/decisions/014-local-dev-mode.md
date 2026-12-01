@@ -39,3 +39,14 @@ Mobile dev mode means `EXPO_PUBLIC_SUPABASE_URL` is empty (`devMode` in `apps/mo
 - The spec defaults for the reminder delay and the status grace period are unchanged. For faster manual tests set `REMINDER_DELAY_MINUTES=1` and `STATUS_EXTENSION_GRACE_MINUTES=2` in `.env`.
 - The Playwright e2e servers always run in dev mode, whatever the root `.env` contains.
 - The public dev secret is accepted only in dev mode. Outside dev mode the API needs `SUPABASE_URL` or `SUPABASE_JWT_SECRET` and fails at startup without them (before, any non-test environment without `SUPABASE_URL` silently accepted tokens signed with the public dev secret).
+
+## Hardening (security review)
+
+A review of the dev mode found the following, and the code now reflects it:
+
+- **Fail closed.** The `APP_ENV` default is `production`, so an unset variable never enables dev mode.
+- **Deployed processes refuse dev mode.** `server.ts` and `worker.ts` call `assertNotDevMode` (`apps/api/src/bootstrap.ts`), which throws when `devModeEnabled` is true.
+- **`pnpm dev` needs an explicit opt-in.** `dev.ts` calls `assertDevEnv`, which requires `APP_ENV=development` and fails with a message that names the value it found.
+- **The outbox is scoped to the caller's account.** `GET` and `DELETE /v1/dev/outbox` (`apps/api/src/http/routes/dev.ts`) return and remove only messages whose recipient belongs to the caller's account, so one dev token cannot read another account's messages.
+- **Local bind address.** The dev API listens on `localhost` unless `HOST` is set (see `apps/api/src/env.ts`). Setting `HOST=0.0.0.0` exposes it to the local network, for example to a phone.
+- **Accepted risk: simulation reaches other local accounts.** `/v1/dev/simulate` creates a global alert polygon around an object, so it can notify objects of other local accounts in the same area. This is accepted for local dev only and must not run in a deployed environment, where the routes are not registered.
