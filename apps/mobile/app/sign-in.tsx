@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ApiError, api, unwrap } from '@/api';
+import { API_URL } from '@/config';
 import { useT } from '@/i18n';
 import { type DevRole } from '@/dev';
 import { devMode, devSignIn, signOut, supabase, toE164 } from '@/supabase';
@@ -21,13 +22,20 @@ export default function SignIn() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  /** In dev mode, say what actually failed instead of the generic message. */
+  function failure(err: unknown): string {
+    if (devMode && err instanceof ApiError) return t('dev.error.http', { status: err.status, detail: err.code ?? err.message });
+    if (devMode && err instanceof TypeError) return t('dev.error.network', { url: API_URL });
+    return t('auth.error');
+  }
+
   async function done() {
     try {
       await unwrap(api.GET('/v1/me'));
       await qc.invalidateQueries();
       router.replace('/permission');
     } catch (err) {
-      setError(err instanceof ApiError && err.code === 'not_a_member' ? t('auth.notMember') : t('auth.error'));
+      setError(err instanceof ApiError && err.code === 'not_a_member' ? t('auth.notMember') : failure(err));
       await signOut();
     }
   }
@@ -44,8 +52,8 @@ export default function SignIn() {
               try {
                 await devSignIn(role);
                 await done();
-              } catch {
-                setError(t('auth.error'));
+              } catch (err) {
+                setError(failure(err));
               }
             }} />
           ))}

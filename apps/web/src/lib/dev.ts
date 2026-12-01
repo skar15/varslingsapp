@@ -51,7 +51,17 @@ export const devApi = {
   login: (role: DevRole) => devFetch<DevLoginResult>('POST', '/login', { role }),
   outbox: async () => (await devFetch<{ items: DevOutboxItem[] }>('GET', '/outbox')).items,
   clearOutbox: () => devFetch<void>('DELETE', '/outbox'),
+  ping,
   simulate: (input: DevSimulateInput) => devFetch<DevSimulateResult>('POST', '/simulate', input),
 };
+
+/** Public health ping for the dev login card. Resolves true when the API answers 2xx, false on any network error. */
+async function ping(): Promise<boolean> {
+  try {
+    return (await fetch(`${API_URL.replace(/\/$/, '')}/v1/health`, { method: 'GET' })).ok;
+  } catch {
+    return false;
+  }
+}
 
 export const DEV_EVENTS = ['wind', 'gale', 'polarLow', 'rain', 'snow', 'blowingSnow', 'rainFlood', 'ice', 'icing', 'lightning', 'stormSurge', 'forestFire'] as const;

@@ -318,4 +318,8 @@ export const en: Record<I18nKey, string> = {
   'dev.simulate.wind.orange': 'Simulate orange wind warning',
   'dev.simulate.wind.red': 'Simulate red wind warning',
   'dev.health': 'Show /v1/health/ingest',
+  'dev.error.network': 'Could not reach the API at {url}. Is `pnpm dev` running, and are there errors in the terminal? Open the page at http://localhost:3000.',
+  'dev.error.http': 'The API responded {status}: {detail}',
+  'dev.api.ok': 'API: connected ({url})',
+  'dev.api.down': 'API: unavailable ({url})',
 };

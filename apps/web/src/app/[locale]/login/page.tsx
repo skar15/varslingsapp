@@ -1,10 +1,10 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PhoneOtp } from '@/components/PhoneOtp';
 import { api, ApiError, unwrap } from '@/lib/api';
 import { devApi, type DevRole } from '@/lib/dev';
-import { DEV_MODE } from '@/lib/env';
+import { API_URL, DEV_MODE } from '@/lib/env';
 import { useHref, useT } from '@/lib/i18n';
 import { setDevToken, signOut, supabase } from '@/lib/supabase';
 
@@ -18,12 +18,24 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  const [apiUp, setApiUp] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (DEV_MODE) void devApi.ping().then(setApiUp);
+  }, []);
+
+  /** In dev mode, say what actually failed (network/CORS or an HTTP error) instead of the generic message. */
+  function failure(err: unknown): string {
+    if (DEV_MODE && err instanceof ApiError) return t('dev.error.http', { status: err.status, detail: err.code ?? err.message });
+    if (DEV_MODE && err instanceof TypeError) return t('dev.error.network', { url: API_URL });
+    return t('auth.error');
+  }
+
   async function afterSignIn() {
     try {
       await unwrap(api.GET('/v1/me'));
       router.push(href('/dashboard'));
     } catch (err) {
-      setError(err instanceof ApiError && err.code === 'not_a_member' ? t('auth.notMember') : t('auth.error'));
+      setError(err instanceof ApiError && err.code === 'not_a_member' ? t('auth.notMember') : failure(err));
       await signOut();
     }
   }
@@ -33,8 +45,8 @@ export default function LoginPage() {
     try {
       setDevToken((await devApi.login(role)).token);
       await afterSignIn();
-    } catch {
-      setError(t('auth.error'));
+    } catch (err) {
+      setError(failure(err));
     }
   }
 
@@ -48,6 +60,9 @@ export default function LoginPage() {
           {(['owner', 'delegate', 'member'] as const).map((role) => (
             <button key={role} className="btn btn-primary" onClick={() => devSignIn(role)}>{t(`dev.login.${role}`)}</button>
           ))}
+          {apiUp !== null && (
+            <p className="muted" data-testid="dev-api-status" style={{ margin: 0 }}>{t(apiUp ? 'dev.api.ok' : 'dev.api.down', { url: API_URL })}</p>
+          )}
           {error && <p className="error" role="alert">{error}</p>}
         </section>
       )}

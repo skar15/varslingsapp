@@ -46,6 +46,15 @@ The `.env` must contain `APP_ENV=development`. An unset `APP_ENV` means producti
 5. Open <http://localhost:3000/nb/login> and choose a demo role under "Utviklingsmodus": owner (Kari Nordmann), delegate (Ola) or member (Nina). The demo account and four demo objects are created on the first login.
 6. Open **Dev** in the top menu to simulate warnings (pick object, event, level, message type; then "Oppdater (Update)" or "Avlys (Cancel)" on the last simulation) and watch the outbox (refreshes every 3 seconds). `/v1/health/ingest` is linked from there. On an object's page there are quick buttons for yellow, orange and red wind warnings.
 
+If demo login fails, the login page shows what went wrong. Check, in this order:
+
+- The terminal running `pnpm dev`: API errors and startup failures are printed there.
+- <http://localhost:4000/v1/health> in the browser. It should answer `ok`. The login card also shows "API: tilkoblet" or "API: ikke tilgjengelig".
+- `.env` has `APP_ENV=development`, and the port in `DATABASE_URL` matches `DB_PORT` (5432 or 5433).
+- The database is running: `docker compose up -d db`.
+
+In dev mode the API accepts requests from any `localhost`, `127.0.0.1` or `[::1]` origin on any port, so the web app also works on :3001 when :3000 is busy.
+
 The same `.env` is read by the API, the web app (`apps/web/next.config.ts`) and the mobile app (`apps/mobile/app.config.ts`). Real values set in your shell win over `.env`. To speed up testing, add `REMINDER_DELAY_MINUTES=1` (default 15) and `STATUS_EXTENSION_GRACE_MINUTES=2` (default 120) to `.env`; the defaults in code follow the specification and are not changed.
 
 Push goes to the outbox in dev mode. To send real push to a phone with a development build, set `PUSH_PROVIDER=expo` (and `EXPO_ACCESS_TOKEN` if you use one). SMS and email go to the outbox unless you configure Twilio or Resend.

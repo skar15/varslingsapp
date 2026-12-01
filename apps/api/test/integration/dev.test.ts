@@ -184,3 +184,39 @@ describe('push provider selection', () => {
     expect(createProviders(testEnv({ APP_ENV: 'staging' }), log).outbox).toBeUndefined();
   });
 });
+
+describe('CORS preflight', () => {
+  const preflight = async (overrides: Parameters<typeof testEnv>[0], origin: string) => {
+    const a = await app(makeCtx({ env: testEnv(overrides) }));
+    const res = await a.inject({
+      method: 'OPTIONS',
+      url: '/v1/dev/login',
+      headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' },
+    });
+    await a.close();
+    return res.headers['access-control-allow-origin'];
+  };
+
+  it('allows any loopback origin and port in dev mode', async () => {
+    for (const origin of ['http://localhost:3001', 'http://127.0.0.1:3000', 'http://[::1]:3002', 'http://localhost:3000']) {
+      expect(await preflight({ APP_ENV: 'development' }, origin), origin).toBe(origin);
+    }
+  });
+
+  it('still rejects non-loopback origins in dev mode', async () => {
+    expect(await preflight({ APP_ENV: 'development' }, 'https://evil.example')).toBeUndefined();
+    expect(await preflight({ APP_ENV: 'development' }, 'http://localhost.evil.example:3000')).toBeUndefined();
+  });
+
+  it('keeps CORS_ORIGINS only outside dev mode', async () => {
+    const configs: Parameters<typeof testEnv>[0][] = [
+      { APP_ENV: 'test' },
+      { APP_ENV: 'production', SUPABASE_URL: 'https://x.supabase.co' },
+      { APP_ENV: 'development', SUPABASE_URL: 'https://x.supabase.co' },
+    ];
+    for (const c of configs) {
+      expect(await preflight(c, 'http://localhost:3001'), JSON.stringify(c)).toBeUndefined();
+      expect(await preflight(c, 'http://localhost:3000'), JSON.stringify(c)).toBe('http://localhost:3000');
+    }
+  });
+});

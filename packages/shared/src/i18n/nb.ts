@@ -316,6 +316,10 @@ export const nb = {
   'dev.simulate.wind.orange': 'Simuler oransje vindvarsel',
   'dev.simulate.wind.red': 'Simuler rødt vindvarsel',
   'dev.health': 'Vis /v1/health/ingest',
+  'dev.error.network': 'Fikk ikke kontakt med API-et på {url}. Kjører `pnpm dev`, og står det feil i terminalen? Åpne siden på http://localhost:3000.',
+  'dev.error.http': 'API-et svarte {status}: {detail}',
+  'dev.api.ok': 'API: tilkoblet ({url})',
+  'dev.api.down': 'API: ikke tilgjengelig ({url})',
 } as const;
 
 export type I18nKey = keyof typeof nb;
