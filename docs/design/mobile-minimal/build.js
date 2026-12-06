@@ -66,9 +66,9 @@ function oversikt(dark){
 <div style="display:flex;align-items:center;gap:8px;margin-top:22px;font-size:15px;color:var(--sec)"><span style="width:7px;height:7px;border-radius:50%;background:var(--red)"></span>1 krever tiltak nå · 1 må vurderes</div>
 <div class="list" style="margin-top:14px">
 ${r(ico.red(28),'Båten','Rødt','r','Stormflo i kveld 18–23')}
-${r(ico.yel(28),'Hytta på Geilo','Gult','y','Sterk vind lørdag')}
-${r(ico.chk(28),'Hjemme','Ingen varsler','g','')}
-${r(ico.pin(28),'Bobilen','Ingen varsler','g','')}
+${r(ico.yel(28),'Bjørnvika','Gult','y','Sterk vind lørdag')}
+${r(ico.chk(28),'Hjemme der vi bor','Ingen varsler','g','')}
+${r(ico.pin(28),'Campingvogna','Varsling er ikke mulig','y','')}
 </div>
 <div class="blue" style="margin:22px 16px 0;font-size:17px;font-weight:500;display:flex;gap:8px;align-items:center"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 2v14M2 9h14"/></svg>Legg til objekt</div>
 </div>${tabs}`, dark?'dark':'');
@@ -91,7 +91,7 @@ function objekt(){
 <div class="row ic">${ico.yel(24)}<div><div class="t1">Sterk vind</div><div class="t2"><span class="lv y">Gult</span> · Kommer lørdag 09–15</div></div></div>
 </div>
 <div class="list" style="margin-top:16px">
-<div class="row" style="justify-content:space-between"><span style="font-size:17px">Status</span><span class="sec" style="font-size:17px">Overvåkes · 14:32</span></div>
+<div class="row" style="justify-content:space-between"><span style="font-size:17px">Status</span><span class="sec" style="font-size:17px;display:flex;gap:6px;align-items:center">Normal${ico.chev}</span></div>
 <div class="row" style="justify-content:space-between"><span style="font-size:17px">Overvåker 4 situasjoner</span>${ico.chev}</div>
 </div>
 <div style="margin-top:16px;height:150px;border-radius:14px;position:relative;overflow:hidden">${mapSvg(361,150,`<g transform="translate(180.5 62)"><path d="M0 32s13-12 13-22a13 13 0 10-26 0c0 10 13 22 13 22z" fill="var(--label)"/><circle cy="10" r="4.5" fill="var(--card)"/></g>`)}</div>
@@ -99,7 +99,7 @@ function objekt(){
 }
 
 function varsel(){
-  const ck=t=>`<div style="display:flex;gap:12px;align-items:flex-start;font-size:17px;line-height:1.3"><svg width="22" height="22" viewBox="0 0 22 22" style="margin-top:0"><circle cx="11" cy="11" r="9.5" fill="none" stroke="#8E8E93" stroke-width="1.6"/></svg><span>${t}</span></div>`;
+  const ck=t=>`<div style="display:flex;gap:12px;align-items:flex-start;font-size:17px;line-height:1.3"><span class="sec" style="width:22px;flex:none;text-align:center">•</span><span>${t}</span></div>`;
   return frame(`${status}<div class="nav"><span style="display:flex;gap:6px;align-items:center">${ico.back}Båten</span></div>
 <div class="scroll" style="padding-top:100px;padding-bottom:0">
 <div style="display:flex;gap:8px;align-items:center">${ico.red(22)}<span class="lv r" style="font-size:17px">Rødt nivå</span></div>
@@ -113,7 +113,7 @@ function varsel(){
 <div style="margin-top:8px;font-size:15px;font-weight:600;line-height:1.35">Ved fare for liv og helse: ring 110, 112 eller 113.</div>
 </div>
 <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 16px 30px;background:var(--tab);backdrop-filter:blur(24px) saturate(180%);border-top:.5px solid var(--sep);z-index:20">
-<div class="btn">Mottatt</div><div style="text-align:center;font-size:12px;color:var(--sec);margin-top:10px">Data fra MET og NVE · Oppdatert 14:32</div></div>`);
+<div class="btn">Mottatt</div><div style="text-align:center;font-size:12px;color:var(--sec);margin-top:10px">Data fra Meteorologisk institutt (CC BY 4.0) · hentet 14:32</div></div>`);
 }
 
 function lock(){
